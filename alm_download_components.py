@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 
 import alm_client
+from alm_credentials import login_with_password
 from alm_download import _load_config
 from alm_sso import build_session, saml_login, session_cookie_string
 
@@ -216,8 +217,6 @@ def export_components(connection, output_dir: Path, component_id=None,
 
 
 def main() -> None:
-    import getpass
-
     args = parse_args()
     if args.component_id is not None and args.component_id <= 0:
         print("Die Komponenten-ID muss positiv sein.", file=sys.stderr)
@@ -233,12 +232,11 @@ def main() -> None:
     domain = args.domain or input("Domain         : ").strip()
     project = args.project or input("Projekt        : ").strip()
     user = args.user or input("Benutzername   : ").strip()
-    password = args.password or getpass.getpass("Passwort       : ")
     client = alm_client.ALMClient(build_session(), server, domain, project, verbose=args.verbose)
 
     try:
         print("[1/3] SSO-Login ...")
-        saml_login(client.session, client.base, user, password, debug=args.sso_debug)
+        login_with_password(client.session, client.base, user, args.password, saml_login, debug=args.sso_debug)
         print("[2/3] ALM-Session aktivieren ...")
         client.activate_alm_session()
         print("[3/3] Business Components auswählen und exportieren ...")

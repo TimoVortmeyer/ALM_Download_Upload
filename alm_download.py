@@ -23,7 +23,6 @@ alm_download.py – CLI zum Download von ALM Test-Resources
 # Standard-Bibliotheken
 import argparse
 import configparser
-import getpass
 import ntpath
 import re
 import sys
@@ -31,6 +30,7 @@ from pathlib import Path
 
 # Lokale Anwendungs-Module
 from alm_client import ALMClient
+from alm_credentials import login_with_password
 from alm_sso import build_session, saml_login
 
 # Globale Konstante für die Konfigurationsdatei
@@ -92,7 +92,6 @@ def main() -> None:
     domain   = args.domain   or input("Domain         : ").strip()
     project  = args.project  or input("Projekt        : ").strip()
     user     = args.user     or input("Benutzername   : ").strip()
-    password = args.password or getpass.getpass("Passwort       : ")
 
     # Regex vorab kompilieren, um Fehler frühzeitig zu erkennen
     try:
@@ -152,7 +151,7 @@ def main() -> None:
     try:
         # Schritt 1: Authentifizierung via SAML2 SSO
         print("[1/4] SSO-Login (NetIQ OSP / SAML2) ...")
-        saml_login(session, alm_base, user, password, debug=args.sso_debug)
+        login_with_password(session, alm_base, user, args.password, saml_login, debug=args.sso_debug)
         print()
 
         # Schritt 2: ALM-Session mit den erhaltenen Cookies aktivieren

@@ -68,8 +68,15 @@ input_dir  = ./Resources
 ```
 
 Die Speicherung von Passwörtern in INI-Dateien und die Übergabe per
-Kommandozeile werden nicht empfohlen. Ohne konfigurierte Zugangsdaten fragt das
-jeweilige Skript Benutzername und Passwort interaktiv ab.
+Kommandozeile werden nicht empfohlen. Ohne Passwort in der Konfiguration oder
+Kommandozeile fragt das Skript beim ersten Login danach. Nach erfolgreicher
+Anmeldung wird es für den jeweiligen ALM-Server und Benutzer in der Windows-
+Anmeldeinformationsverwaltung für die aktuelle Windows-Anmeldesitzung gespeichert.
+Alle drei Skripte verwenden diesen Eintrag; nach der Windows-Abmeldung wird er
+gelöscht. Andere Prozesse in derselben Windows-Anmeldesitzung können darauf
+zugreifen. Wird das gespeicherte Passwort abgelehnt, wird es erneut abgefragt.
+Explizit übergebene oder konfigurierte Passwörter haben Vorrang und werden
+nicht in diesem Sitzungsspeicher abgelegt.
 
 ## Download von Ressourcen
 

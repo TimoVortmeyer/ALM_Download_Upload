@@ -32,13 +32,13 @@ Ablauf:
 # Standard-Bibliotheken
 import argparse
 import configparser
-import getpass
 import sys
 from datetime import datetime
 from pathlib import Path
 
 # Lokale Anwendungs-Module
 from alm_client import ALMClient
+from alm_credentials import login_with_password
 from alm_sso import build_session, saml_login
 
 # Globale Konstante
@@ -83,7 +83,6 @@ def main() -> None:
     domain    = args.domain    or input("Domain         : ").strip()
     project   = args.project   or input("Projekt        : ").strip()
     user      = args.user      or input("Benutzername   : ").strip()
-    password  = args.password  or getpass.getpass("Passwort       : ")
     input_dir = args.input_dir or input("Upload-Ordner  : ").strip()
 
     # Eingabepfad normalisieren und Pflicht-Prüfung auf 'Resources'-Wurzel
@@ -142,7 +141,7 @@ def main() -> None:
 
     try:
         print("[1/4] SSO-Login (NetIQ OSP / SAML2) ...")
-        saml_login(session, alm_base, user, password, debug=args.sso_debug)
+        login_with_password(session, alm_base, user, args.password, saml_login, debug=args.sso_debug)
         print()
 
         print("[2/4] ALM-Session aktivieren ...")

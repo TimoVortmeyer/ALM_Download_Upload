@@ -17,6 +17,8 @@ import sys
 from typing import Dict, Tuple
 from urllib.parse import urljoin
 
+from alm_credentials import SSOAuthenticationError
+
 def _ensure_base_dependencies() -> None:
     """Stellt sicher, dass 'requests' und 'beautifulsoup4' installiert sind."""
     dependencies = {"requests": "requests", "bs4": "beautifulsoup4"}
@@ -128,7 +130,7 @@ def saml_login(session: requests.Session, app_base_url: str,
     # Prüfen, ob der Login fehlgeschlagen ist (z.B. falsches Passwort)
     if _has_pw(resp.text):
         err_msg = _find_error_message(resp.text)
-        raise RuntimeError(f"Login fehlgeschlagen: {err_msg} [3]")
+        raise SSOAuthenticationError(f"Login fehlgeschlagen: {err_msg} [3]")
 
     saml_resp_fields = _form_fields(resp.text)
     if "SAMLResponse" not in saml_resp_fields:
