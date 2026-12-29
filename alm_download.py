@@ -9,10 +9,12 @@ alm_download.py – CLI zum Download von ALM Test-Resources
     -p  --project           ALM-Projekt
     -u  --user              Benutzername
     -w  --password          Passwort
-    -r  --regex             Regulaerer Ausdruck   z.B. "TFD_.*"
+    -r  --regex-Ressourcename Regex für ALM-Ressourcennamen
+        --regex-Filename      Regex für Dateinamen aus dem ALM-Speicherpfad
     -o  --output-dir        Zielverzeichnis       z.B. C:\\temp
     -f  --alm-folder        ALM-Ordner (optional, leer = alle)
         --use-resource-name Datei lokal nach Ressourcenname benennen
+        --exclude-file-regex Dateien anhand des ALM-Speicherpfads ausschließen
     -v  --verbose           Ausfuehrliche Ausgabe
         --dry-run           Nur auflisten, kein Download
         --sso-debug         SSO-Schrittdiagnose (nur bei Auth-Problemen)
@@ -22,6 +24,7 @@ alm_download.py – CLI zum Download von ALM Test-Resources
 import argparse
 import configparser
 import getpass
+import ntpath
 import re
 import sys
 from pathlib import Path
@@ -52,6 +55,7 @@ def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
         description="Lädt Test-Ressourcen aus OpenText ALM (NetIQ OSP/SAML2 SSO).",
         formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
     )
     
     # Argumente mit Defaults aus der Config-Datei oder leeren Strings
@@ -60,10 +64,16 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("-p", "--project",         default=cfg.get("project", ""))
     p.add_argument("-u", "--user",            default=cfg.get("user", ""))
     p.add_argument("-w", "--password",        default=cfg.get("password", ""))
-    p.add_argument("-r", "--regex",           default=cfg.get("regex", ".*"))
+    p.add_argument("-r", "--regex-Ressourcename", "--regex-ressourcename",
+                   dest="regex", default=cfg.get("regex", ".*"),
+                   help="Regex für den ALM-Ressourcennamen")
+    p.add_argument("--regex-Filename", "--regex-filename", dest="regex_filename",
+                   default=None, help="Regex für den Dateinamen aus dem ALM-Speicherpfad")
     p.add_argument("-o", "--output-dir",      default=cfg.get("output_dir", "./alm_downloads"))
     p.add_argument("-f", "--alm-folder",      default=cfg.get("alm_folder", ""))
     
+    p.add_argument("--exclude-file-regex",   default=None, help="Regex zum Ausschließen von ALM-Speicherpfaden")
+
     # Boolean-Flags
     p.add_argument("--use-resource-name",     action="store_true", help="Benennt die lokale Datei nach dem Ressourcennamen [3]")
     p.add_argument("-v", "--verbose",         action="store_true", help="Aktiviert ausführliche Log-Ausgaben [3]")
@@ -91,6 +101,24 @@ def main() -> None:
         print(f"Ungültiger Regex '{args.regex}': {exc}", file=sys.stderr)
         sys.exit(1)
 
+    try:
+        filename_pattern = (
+            re.compile(args.regex_filename, re.IGNORECASE)
+            if args.regex_filename is not None else None
+        )
+    except re.error as exc:
+        print(f"Ungültiger Dateiname-Regex '{args.regex_filename}': {exc}", file=sys.stderr)
+        sys.exit(1)
+
+    try:
+        exclude_pattern = (
+            re.compile(args.exclude_file_regex, re.IGNORECASE)
+            if args.exclude_file_regex is not None else None
+        )
+    except re.error as exc:
+        print(f"Ungültiger Ausschluss-Regex '{args.exclude_file_regex}': {exc}", file=sys.stderr)
+        sys.exit(1)
+
     # Stellt sicher, dass die Basis-URL korrekt (ohne /qcbin) ist für den SSO-Flow
     raw_server = server.rstrip("/")
     if raw_server.lower().endswith("/qcbin"):
@@ -105,11 +133,15 @@ def main() -> None:
     print(f"  Domain      : {domain}")
     print(f"  Projekt     : {project}")
     print(f"  Benutzer    : {user}")
-    print(f"  Regex       : {args.regex}")
+    print(f"  Regex Ress. : {args.regex}")
+    if filename_pattern is not None:
+        print(f"  Regex Datei : {args.regex_filename}")
     print(f"  ALM-Ordner  : {args.alm_folder or '(alle)'}")
     print(f"  Zielordner  : {args.output_dir}")
     if args.use_resource_name:
         print("  Dateiname   : Ressourcenname")
+    if exclude_pattern is not None:
+        print(f"  Ausschluss  : {args.exclude_file_regex}")
     if args.dry_run:
         print("  Modus       : DRY-RUN (kein Download)")
     print("=" * 62 + "\n")
@@ -136,7 +168,26 @@ def main() -> None:
         
         # Ressourcen anhand des Regex-Musters filtern
         matched = [r for r in all_resources if pattern.search(r["name"])]
-        print(f"  {len(matched)} Ressource(n) entsprechen Regex '{args.regex}'\n")
+        print(f"  {len(matched)} Ressource(n) entsprechen Regex '{args.regex}'")
+
+        if filename_pattern is not None or exclude_pattern is not None:
+            selected = []
+            excluded_count = 0
+            for resource in matched:
+                storage_path = resource.get("storage_path")
+                filename = ntpath.basename(storage_path) if storage_path else ""
+                if not filename:
+                    print(f"  Warnung: '{resource['name']}' übersprungen: Dateiname im ALM-Speicherpfad fehlt.")
+                elif filename_pattern is not None and not filename_pattern.search(filename):
+                    excluded_count += 1
+                elif exclude_pattern is not None and exclude_pattern.search(storage_path):
+                    excluded_count += 1
+                else:
+                    selected.append(resource)
+            matched = selected
+            print(f"  {excluded_count} Ressource(n) durch Dateifilter ausgeschlossen")
+            print(f"  {len(matched)} Ressource(n) für den Download ausgewählt")
+        print()
 
         if not matched:
             print("Keine passenden Ressourcen - Skript wird beendet.")

@@ -14,28 +14,28 @@ Die Skripte verwenden einen SAML2-Login über NetIQ OSP und Keycloak sowie eine 
 - Verbindung zum ALM-Server
 - Installierter OpenText ALM-Client bzw. OTA-Schnittstelle
 - Berechtigungen zum Lesen oder Schreiben von Test-Ressourcen
-- Optional: Zugriff auf `pywin32`
+- Das Python-Paket `pywin32`
 
-Die Python-Pakete `requests`, `beautifulsoup4` und unter Windows `pywin32` werden beim ersten Start der Skripte, sofern möglich, automatisch installiert.
+Die Python-Pakete `requests`, `beautifulsoup4` und unter Windows `pywin32` werden beim Start bei Bedarf automatisch installiert. Dafür muss `pip` verfügbar sein und Zugriff auf die Paketquelle haben.
 
 ## Installation
 
 Projektverzeichnis öffnen und optional eine virtuelle Umgebung erstellen:
 
 ```powershell
-cd C:\Users\5662440\Documents\ALM_Download_Upload
+cd 'C:\Pfad\zum\ALM_Download_Upload'
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-py -m pip install --upgrade pip
 py -m pip install requests beautifulsoup4 pywin32
-py -m pywin32_postinstall -install
 ```
 
 Alternativ können die Skripte die benötigten Python-Pakete beim Start nachinstallieren.
 
 ## Konfiguration
 
-Zugangsdaten können direkt über die Kommandozeile eingegeben oder in den lokalen INI-Dateien hinterlegt werden.
+Die lokalen INI-Dateien werden nicht in Git versioniert und können anhand der
+folgenden Beispiele angelegt werden. Werte lassen sich auch über die
+Kommandozeile angeben.
 
 ### Download
 
@@ -67,21 +67,48 @@ password   =
 input_dir  = ./Resources
 ```
 
-Die Speicherung von Passwörtern in INI-Dateien wird nicht empfohlen. Ohne konfigurierte Zugangsdaten fragt das jeweilige Skript Benutzername und Passwort interaktiv ab.
+Die Speicherung von Passwörtern in INI-Dateien und die Übergabe per
+Kommandozeile werden nicht empfohlen. Ohne konfigurierte Zugangsdaten fragt das
+jeweilige Skript Benutzername und Passwort interaktiv ab.
 
 ## Download von Ressourcen
 
 Alle Ressourcen auflisten:
 
 ```powershell
-py alm_download.py
+py alm_download.py --dry-run
 ```
 
 Ressourcen anhand eines regulären Ausdrucks herunterladen:
 
 ```powershell
-py alm_download.py --regex "TFD_.*" --output-dir C:\temp\alm_downloads
+py alm_download.py --regex-Ressourcename "TFD_.*" --output-dir C:\temp\alm_downloads
 ```
+
+Ressourcen ausschließen, deren Speicherpfad auf `.xls`, `.xlsx`, `.pdf` oder
+`.csv` endet:
+
+```powershell
+py alm_download.py --regex-Filename '^(?!.*\.(xls|xlsx|pdf|csv)$).*' --dry-run
+```
+
+Zum Herunterladen `--dry-run` weglassen.
+
+`--regex-Filename` filtert den Dateinamen aus dem von ALM gelieferten
+`storage-path`; `--regex-Ressourcename` filtert den ALM-Ressourcennamen.
+Beide Filter können kombiniert werden und unterscheiden nicht zwischen Groß-
+und Kleinschreibung. `-r` ist die Kurzform für den Ressourcenfilter; die bisherige
+Option `--regex` wurde entfernt. Der INI-Schlüssel `regex` bleibt gültig.
+Bei Verwendung eines Dateifilters werden Ressourcen ohne Dateinamen im
+Speicherpfad mit einer Warnung übersprungen.
+Der Dateifilter bezieht sich auch bei `--use-resource-name` auf den ursprünglichen
+Namen im ALM-Speicherpfad, nicht auf den umbenannten lokalen Dateinamen.
+Ein Speicherpfad kann jedoch ein Verzeichnis mit mehreren Dateien bezeichnen.
+In diesem Fall prüft der Filter nur den Verzeichnisnamen, nicht die Namen oder
+Endungen der enthaltenen Dateien. Bestimmte Dateitypen lassen sich damit nicht
+zuverlässig aus solchen Ressourcen ausschließen.
+Mit `--dry-run` lässt sich die Auswahl vorab prüfen; dabei wird weiterhin eine
+ALM-Verbindung aufgebaut.
 
 Nur Ressourcen aus einem bestimmten ALM-Unterordner herunterladen:
 
@@ -107,7 +134,9 @@ Bei Authentifizierungsproblemen:
 py alm_download.py --sso-debug
 ```
 
-Der Dry-Run-Modus führt keine Dateioperationen aus. Der SSO-Debug-Modus darf nur bei Bedarf verwendet werden, da er SAML-Seiten und Formularwerte zur Diagnose ausgibt. Die Ausgabe maskiert bekannte Passwortfelder und lange Werte.
+Der Dry-Run-Modus lädt keine Dateien herunter, stellt aber eine ALM-Verbindung
+her. Der SSO-Debug-Modus kann sensible SAML-Formularwerte ausgeben; seine
+Ausgabe darf nicht ungeschützt weitergegeben werden.
 
 ### Download-Optionen
 
@@ -118,10 +147,12 @@ Der Dry-Run-Modus führt keine Dateioperationen aus. Der SSO-Debug-Modus darf nu
 | `-p`, `--project` | ALM-Projekt |
 | `-u`, `--user` | Benutzername |
 | `-w`, `--password` | Passwort |
-| `-r`, `--regex` | Regex zur Filterung der Ressourcennamen |
+| `-r`, `--regex-Ressourcename` | Regex zur Filterung der Ressourcennamen |
+| `--regex-Filename` | Regex zur Filterung der Dateinamen aus dem ALM-Speicherpfad |
 | `-o`, `--output-dir` | Lokales Zielverzeichnis |
 | `-f`, `--alm-folder` | Optionaler ALM-Unterordner |
 | `--use-resource-name` | Datei mit dem Ressourcenname benennen |
+| `--exclude-file-regex` | Regex zum Ausschließen von ALM-Speicherpfaden |
 | `--dry-run` | Keine Dateien herunterladen |
 | `-v`, `--verbose` | Ausführliche ALM-Ausgabe |
 | `--sso-debug` | Detaillierte SSO-Diagnose |
@@ -254,5 +285,5 @@ Das Projekt verwendet derzeit für interne Umgebungen `verify=False` und deaktiv
 - Das Regex-Muster testen:
 
 ```powershell
-py alm_download.py --regex ".*" --dry-run
+py alm_download.py --regex-Ressourcename ".*" --dry-run
 ```

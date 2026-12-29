@@ -17,7 +17,26 @@ import sys
 from typing import Dict, Tuple
 from urllib.parse import urljoin
 
-# Externe Bibliotheken (werden bei Bedarf automatisch installiert)
+def _ensure_base_dependencies() -> None:
+    """Stellt sicher, dass 'requests' und 'beautifulsoup4' installiert sind."""
+    dependencies = {"requests": "requests", "bs4": "beautifulsoup4"}
+    for import_name, package_name in dependencies.items():
+        try:
+            __import__(import_name)
+        except ModuleNotFoundError as exc:
+            if exc.name != import_name:
+                raise
+            print(f"Paket '{package_name}' nicht gefunden - wird installiert ...")
+            subprocess.check_call(
+                [sys.executable, "-m", "pip", "install", package_name],
+            )
+            print(f"  '{package_name}' installiert.\n")
+
+
+# Sicherstellen, dass die Abhängigkeiten beim Laden des Moduls vorhanden sind
+_ensure_base_dependencies()
+
+# Externe Bibliotheken
 import requests
 from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
@@ -29,31 +48,11 @@ from urllib3.util.retry import Retry
 # Warnungen vor unsicheren HTTPS-Anfragen (verify=False) unterdrücken
 requests.packages.urllib3.disable_warnings(InsecureRequestWarning)
 
-# Ein Standard-User-Agent, um wie ein normaler Browser auszusehen
 CHROME_USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/124.0.0.0 Safari/537.36"
 )
-
-
-def _ensure_base_dependencies() -> None:
-    """Stellt sicher, dass 'requests' und 'beautifulsoup4' installiert sind."""
-    dependencies = {"requests": "requests", "bs4": "beautifulsoup4"}
-    for import_name, package_name in dependencies.items():
-        try:
-            __import__(import_name)
-        except ImportError:
-            print(f"Paket '{package_name}' nicht gefunden - wird installiert ...")
-            subprocess.check_call(
-                [sys.executable, "-m", "pip", "install", package_name],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            print(f"  '{package_name}' installiert.\n")
-
-
-# Sicherstellen, dass die Abhängigkeiten beim Laden des Moduls vorhanden sind
-_ensure_base_dependencies()
 
 
 # --- Öffentliche Funktionen ---

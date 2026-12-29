@@ -31,11 +31,11 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, List, Optional
 
-# Externe Bibliotheken
-import requests
-
 # Lokale Anwendungs-Module
 from alm_sso import session_cookie_string
+
+# Externe Bibliotheken
+import requests
 
 
 # ------------------------------------------------------------------
@@ -461,7 +461,7 @@ class ALMClient:
         # (z.B. "Ordner_A/Unterordner" oder "" für direkt unter Resources).
         # "Resources" wird explizit vorangestellt, damit output_dir/Resources/... entsteht.
         sub = resource["local_folder"]
-        local_dir = output_dir / "Resources" / sub if sub else output_dir / "Resources"
+        local_dir = (output_dir / "Resources" / sub if sub else output_dir / "Resources").resolve()
         local_file = local_dir / file_name
 
         display_path = f"Resources/{sub}/{file_name}" if sub else f"Resources/{file_name}"
@@ -515,8 +515,11 @@ class ALMClient:
             if downloaded_path.exists() and downloaded_path != local_file:
                 downloaded_path.rename(local_file)
 
-            size = local_file.stat().st_size if local_file.exists() else 0
-            print(f"  ({size:,} Bytes)")
+            if local_file.is_dir():
+                print("  (Verzeichnis)")
+            else:
+                size = local_file.stat().st_size if local_file.exists() else 0
+                print(f"  ({size:,} Bytes)")
 
         except Exception as e:
             # Fehler aus der COM-Schnittstelle sind oft kryptisch
