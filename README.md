@@ -157,6 +157,61 @@ Ausgabe darf nicht ungeschützt weitergegeben werden.
 | `-v`, `--verbose` | Ausführliche ALM-Ausgabe |
 | `--sso-debug` | Detaillierte SSO-Diagnose |
 
+## Download von Business Components
+
+`alm_download_components.py` exportiert die Skriptdateien automatisierter
+Business Components über die ALM-OTA-Schnittstelle. Verknüpfte Application
+Areas und andere externe Abhängigkeiten werden nicht mit exportiert.
+
+Zuerst die Auswahl prüfen:
+
+```powershell
+py alm_download_components.py --component-id 47 --dry-run
+```
+
+Komponenten anhand von Name und ALM-Ordnerpfad auswählen:
+
+```powershell
+py alm_download_components.py --regex-name '^SAP_' --regex-folder 'Finance' --output-dir C:\temp\components
+```
+
+Die optionalen Filter `--component-id`, `--regex-name` und `--regex-folder`
+werden bei gemeinsamer Angabe mit UND verknüpft. Regex-Muster unterscheiden
+nicht zwischen Groß- und Kleinschreibung. Ohne Filter werden alle Komponenten
+abgefragt; Komponenten ohne Skript werden übersprungen.
+
+Die Ablage entspricht `Ziel\ALM-Ordner\ComponentID_Komponentenname\` und
+enthält die von ALM gelieferten Skriptdateien einschließlich der
+Unterverzeichnisse. Ein bereits vorhandenes
+Komponentenverzeichnis wird nicht überschrieben; der Export dieser Komponente
+wird als Fehler gemeldet. Bei Fehlern kann ein unvollständiges Verzeichnis
+zurückbleiben.
+
+Nach dem Download werden lokale Dateien `ObjectRepository.bdb` in den
+Unterverzeichnissen automatisch zusätzlich als `ObjectRepository.xml` und
+`ObjectRepository.tsr` im jeweiligen Verzeichnis exportiert. Die BDB bleibt
+unverändert. Der Export erfordert eine lokale UFT-One-Installation mit
+registrierter 32-Bit-COM-Komponente `Mercury.ObjectRepositoryUtil` und den
+Windows Script Host. UFT muss nicht über die Oberfläche bedient werden.
+
+**Experimentell:** Der direkte BDB-Export nach XML hat im getesteten Beispiel
+funktioniert, ist aber von OpenText nicht unterstützt: Die Dokumentation von
+[`ExportToXML`](https://admhelp.microfocus.com/uft/en/all/ObjRepUtil/Content/ObjectRepositoryUtil/REPOSITORYUTILLib~ObjectRepositoryUtil~ExportToXML.html)
+sieht nur Shared Repositories (`.tsr`) vor. Eine vollständige Übernahme aller
+Metadaten und Parameter ist nicht garantiert; XML und TSR sind nicht
+nachweislich direkt in UiPath importierbar. Die ursprünglichen BDB-Dateien
+deshalb aufbewahren und die Ergebnisse vor einer Migration prüfen.
+
+Mit `--no-object-repository-export` lässt sich der zusätzliche Export
+deaktivieren. `--dry-run` erzeugt auch keine Repository-Dateien.
+Wenn ein Repository-Export fehlschlägt oder seine Zieldatei bereits existiert,
+gilt die Komponente als fehlgeschlagen und das Skript endet mit Fehlercode 1.
+Bereits heruntergeladene oder exportierte Dateien bleiben erhalten.
+
+Verbindung und Anmeldung entsprechen dem Ressourcen-Download. Der optionale
+INI-Schlüssel `component_output_dir` legt das Standardziel fest; andernfalls
+wird `.\alm_components` verwendet.
+
 ## Upload von Ressourcen
 
 Die lokale Wurzel muss den Namen `Resources` haben:
@@ -221,6 +276,8 @@ py alm_upload.py --sso-debug
 ```text
 ALM_Download_Upload/
 ├── alm_download.py          Download-CLI
+├── alm_download_components.py  Business-Component-Export
+├── export_object_repository.vbs  UFT-Repository-Export (32-Bit-COM)
 ├── alm_download_config.ini  Standardkonfiguration für Downloads
 ├── alm_upload.py            Upload-CLI
 ├── alm_upload_config.ini    Standardkonfiguration für Uploads

@@ -9,4 +9,5 @@ venv/
 
 # Download and upload data
 alm_downloads/
+alm_components/
 Resources/
